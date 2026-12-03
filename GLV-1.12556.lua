@@ -34,6 +34,7 @@ local url    = require "org.conman.parsers.url" * lpeg.P(-1)
 
 math.randomseed(require("org.conman.math").seed())
 require("org.conman.fsys.magic"):flags('mime')
+os.setlocale("")
 
 -- ************************************************************************
 
@@ -122,6 +123,30 @@ local CONF = {} do
   end
   
   CONF._interfaces = {}
+  
+  if type(CONF.hosts) == 'string' then
+    local hosts = {}
+    
+    for file in fsys.gexpand(CONF.hosts) do
+      local host          = { DIRECTORY = fsys.dirname(file) }
+      local hostfile,err1 = loadfile(file,"t",host)
+      if not hostfile then
+        syslog('critical',"%s: %s",file,err1)
+        io.stderr:write(string.format("%s: %s",file,err1),"\n")
+        os.exit(exit.CONFIG,true)
+      end
+      
+      hostfile()
+      if not host.host then
+        syslog('critical',"%s: missing host",file)
+        io.stderr:write(string.format("%s: missing host",file),"\n")
+        os.exit(exit.CONFIG,true)
+      end
+      hosts[host.host] = host
+    end
+    
+    CONF.hosts = hosts
+  end
   
   -- -------------------
   -- Process each host.
